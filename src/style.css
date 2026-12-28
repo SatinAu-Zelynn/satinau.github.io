@@ -108,11 +108,13 @@ body#index-page header {
 }
 
 .title-row {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   margin-top: 30px;
+  isolation: isolate;
 
   img {
     max-height: 100px;
@@ -120,6 +122,8 @@ body#index-page header {
   }
 
   .hero-logo {
+    position: relative;
+    z-index: 1;
     display: block;
     width: min(375px, 90vw);
     height: auto;
@@ -134,6 +138,242 @@ body#index-page header {
   :root:not([data-theme="light"]) .hero-logo { color: #fff; }
 }
 :root[data-theme="dark"] .hero-logo { color: #fff; }
+
+/* ========== 首页 LOGO Hover 逆时针半环流光 ========== */
+body#index-page .title-row {
+  --sdg-glow-opacity: 0.44;
+}
+
+body#index-page .title-row.is-logo-ready {
+  cursor: var(--custom-cursor) !important;
+}
+
+body#index-page .title-row.is-logo-ready:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--primary-color) 65%, transparent);
+  outline-offset: 8px;
+  border-radius: 14px;
+}
+
+/* LOGO 点击空间飘带转场覆盖层与旧首页退场 */
+.hero-ribbon-transition-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  pointer-events: none;
+  user-select: none;
+}
+
+.hero-ribbon-transition-canvas.is-back-glow {
+  z-index: 0;
+  filter: blur(8px) saturate(1.18);
+  opacity: 0.5;
+}
+
+.hero-ribbon-transition-canvas.is-back {
+  z-index: 0;
+}
+
+.hero-ribbon-transition-canvas.is-front-glow {
+  z-index: 99999;
+  filter: blur(8px) saturate(1.18);
+  opacity: 0.54;
+}
+
+.hero-ribbon-transition-canvas.is-front {
+  z-index: 100000;
+  pointer-events: all;
+}
+
+/* 转场前半段保持首页其余元素完全可见，仅隐藏原始 SDGs 环由等宽飘带接管，并确保后景飘带位于页面文字之下 */
+body.is-logo-ribbon-active main.page {
+  position: relative;
+  z-index: 2;
+}
+
+body.is-logo-ribbon-active #hero-sdg-ring,
+body.is-logo-ribbon-active .title-row .hero-sdg-flow-canvas {
+  opacity: 0 !important;
+  transition: none !important;
+}
+
+/* 绕至后方半圈后再平滑淡出首页其他元素 */
+body.is-logo-ribbon-exiting main.page,
+body.is-logo-ribbon-exiting navigate-bar {
+  opacity: 0 !important;
+  transition: opacity 0.41s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  pointer-events: none !important;
+}
+
+body.is-logo-ribbon-holding #scroll-sequence {
+  will-change: -webkit-mask-image, mask-image;
+}
+
+/* 转场动画先完成但 HTML 尚未挂载时的轻量首屏占位（与 aboutme #scene-1 保持一致） */
+.hero-ribbon-scene-placeholder {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: var(--logo-ribbon-sbw, 0px);
+  z-index: 99998;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 0 20px;
+  pointer-events: none;
+}
+
+.hero-ribbon-scene-placeholder h1 {
+  font-family: Ginto, "Google Sans Flex", MiSans, sans-serif;
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+  margin: 0 0 1.5rem;
+  font-weight: 800;
+  letter-spacing: -2px;
+  line-height: 1.1;
+  background: linear-gradient(135deg, var(--word-color) 30%, var(--primary-color));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.hero-ribbon-scene-placeholder p {
+  font-family: Ginto, "Google Sans Flex", MiSans, sans-serif;
+  font-size: clamp(1.2rem, 3vw, 1.8rem);
+  line-height: 1.6;
+  font-weight: 600;
+  color: var(--word-color);
+  margin: 0 0 0.8rem;
+  opacity: 0;
+}
+
+/* 第二行副标题「男生，学生，ISTJ，就这样」随转场收尾动画浮现 */
+@keyframes aboutMeSubReveal {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+body.is-logo-ribbon-holding #scene-1 p,
+body.is-logo-ribbon-holding .hero-ribbon-scene-placeholder p {
+  opacity: 0;
+  filter: blur(6px);
+  transform: translateY(14px);
+}
+
+body.is-aboutme-sub-entering #scene-1 p,
+body.is-aboutme-sub-entering .hero-ribbon-scene-placeholder p {
+  animation: aboutMeSubReveal 0.49s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .hero-ribbon-transition-canvas.is-back-glow {
+    opacity: 0.66;
+  }
+  :root:not([data-theme="light"]) .hero-ribbon-transition-canvas.is-front-glow {
+    opacity: 0.7;
+  }
+}
+:root[data-theme="dark"] .hero-ribbon-transition-canvas.is-back-glow {
+  opacity: 0.66;
+}
+:root[data-theme="dark"] .hero-ribbon-transition-canvas.is-front-glow {
+  opacity: 0.7;
+}
+
+.hero-sdg-flow-canvas {
+  position: absolute;
+  left: 47.366%;
+  top: 49.8775%;
+  width: 25%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  user-select: none;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.title-row.is-sdg-flowing .hero-sdg-flow-canvas,
+.title-row.is-sdg-static-active .hero-sdg-flow-canvas {
+  visibility: visible;
+}
+
+.hero-sdg-flow-glow {
+  z-index: 0;
+  filter: blur(7px) saturate(1.16);
+  transition: opacity 0.28s ease;
+}
+
+.title-row.is-sdg-flowing .hero-sdg-flow-glow {
+  opacity: var(--sdg-glow-opacity);
+}
+
+.hero-sdg-flow-ring {
+  z-index: 2;
+}
+
+.title-row.is-sdg-flowing .hero-sdg-flow-ring {
+  opacity: 1;
+}
+
+/* 无动效偏好 / 性能模式：不播放扫过、动态宽窄变化与流光，仅静态显示连续四色半环 */
+:root.disable-animation .hero-sdg-flow-glow {
+  display: none;
+}
+
+:root.disable-animation .hero-sdg-flow-ring {
+  visibility: visible;
+  opacity: 0;
+  transition: none;
+}
+
+:root.disable-animation .title-row.is-sdg-static-active .hero-sdg-flow-ring {
+  opacity: 1;
+}
+
+:root.disable-animation .title-row.is-sdg-static-active #hero-sdg-ring {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-sdg-flow-glow {
+    display: none;
+  }
+  .hero-sdg-flow-ring {
+    visibility: visible;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  .title-row.is-sdg-static-active .hero-sdg-flow-ring {
+    opacity: 1;
+  }
+  #hero-sdg-ring {
+    transition: opacity 0.25s ease;
+  }
+  .title-row.is-sdg-static-active #hero-sdg-ring {
+    opacity: 0;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body#index-page .title-row {
+    --sdg-glow-opacity: 0.62;
+  }
+}
+:root[data-theme="dark"] body#index-page .title-row {
+  --sdg-glow-opacity: 0.62;
+}
 
 /* ========== 首页全异步 Hero 编排动画 ========== */
 @keyframes heroStageSettle {

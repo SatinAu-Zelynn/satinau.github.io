@@ -1201,7 +1201,13 @@ window.hidePageLoading = PageTransitionGate.hidePageLoading;
 
   window.navigateTo = async function(url, options = {}) {
     if (!url) return;
-    const { replace = false, isPopState = false } = options;
+    const {
+      replace = false,
+      isPopState = false,
+      skipDefaultTransition = false,
+      beforeDomSwap = null,
+      onDomSwapped = null
+    } = options;
 
     let targetUrl;
     try {
@@ -1282,7 +1288,7 @@ window.hidePageLoading = PageTransitionGate.hidePageLoading;
       } catch (e) {}
     }
 
-    const canAnimate = !PageTransitionGate.isMotionDisabled();
+    const canAnimate = !skipDefaultTransition && !PageTransitionGate.isMotionDisabled();
     const exitDuration = canAnimate ? (isPopState ? 200 : 280) : 0;
 
     // 启动上一个页面的连贯退场动画（围绕当前视口中心微缩、上移、模糊淡出）
@@ -1293,15 +1299,20 @@ window.hidePageLoading = PageTransitionGate.hidePageLoading;
 
     // 退场启动后短暂交叠淡入加载遮罩，避免硬切遮挡或长时间空白
     const loaderOverlapDelay = canAnimate ? (isPopState ? 50 : 80) : 0;
-    const showLoaderTimer = setTimeout(() => {
-      if (myNavId === navSequenceId) {
-        PageTransitionGate.showPageLoading();
-      }
-    }, loaderOverlapDelay);
+    const showLoaderTimer = skipDefaultTransition
+      ? null
+      : setTimeout(() => {
+          if (myNavId === navSequenceId) {
+            PageTransitionGate.showPageLoading();
+          }
+        }, loaderOverlapDelay);
 
     try {
       const exitAnimPromise = exitDuration > 0
         ? new Promise(r => setTimeout(r, exitDuration))
+        : Promise.resolve();
+      const swapReadyPromise = typeof beforeDomSwap === 'function'
+        ? Promise.resolve(beforeDomSwap())
         : Promise.resolve();
       const fetchPage = async () => {
         let res = await fetch(targetUrl.href, { headers: { 'X-Requested-With': 'SatinAu-SPA' } });
@@ -1317,12 +1328,14 @@ window.hidePageLoading = PageTransitionGate.hidePageLoading;
         return res;
       };
 
-      const [res] = await Promise.all([fetchPage(), exitAnimPromise]);
-      clearTimeout(showLoaderTimer);
+      const [res] = await Promise.all([fetchPage(), exitAnimPromise, swapReadyPromise]);
+      if (showLoaderTimer !== null) clearTimeout(showLoaderTimer);
       if (myNavId !== navSequenceId) return;
 
       // 确保加载遮罩已激活，承接新页面挂载前的过渡
-      PageTransitionGate.showPageLoading();
+      if (!skipDefaultTransition) {
+        PageTransitionGate.showPageLoading();
+      }
 
       const contentType = res.headers.get('content-type') || '';
       let htmlText = '';
@@ -1409,8 +1422,10 @@ window.hidePageLoading = PageTransitionGate.hidePageLoading;
       // 5. 同步 <body> ID，解除退场态并保持待入场加载门控
       document.body.classList.remove('is-page-exiting');
       document.documentElement.style.removeProperty('--exit-scroll-y');
-      if (!PageTransitionGate.isMotionDisabled()) {
+      if (!skipDefaultTransition && !PageTransitionGate.isMotionDisabled()) {
         document.body.classList.add('is-page-loading');
+      } else if (skipDefaultTransition) {
+        document.body.classList.remove('is-page-loading');
       }
       document.body.id = newDoc.body.id || '';
 
@@ -1504,8 +1519,12 @@ window.hidePageLoading = PageTransitionGate.hidePageLoading;
       window.__pageClaimedLoading = false;
       runCurrentPageInit();
 
+      if (typeof onDomSwapped === 'function') {
+        onDomSwapped();
+      }
+
       // 若页面自身未接管全屏异步加载，则由路由层平缓淡出加载遮罩，并在遮罩完全结束后触发标题与首屏入场动画
-      if (!window.__pageClaimedLoading) {
+      if (!skipDefaultTransition && !window.__pageClaimedLoading) {
         PageTransitionGate.hidePageLoading();
       }
 
@@ -1521,7 +1540,7 @@ window.hidePageLoading = PageTransitionGate.hidePageLoading;
         window.SatinGamepad.onPageNavigated();
       }
     } catch (err) {
-      clearTimeout(showLoaderTimer);
+      if (showLoaderTimer !== null) clearTimeout(showLoaderTimer);
       document.body.classList.remove('is-page-exiting', 'is-page-loading');
       document.documentElement.style.removeProperty('--exit-scroll-y');
       console.error('SPA Navigation failed, falling back to full load:', err);

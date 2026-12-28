@@ -53,10 +53,10 @@ window.initAboutMePage = function() {
         scene3Img.src = getCdnUrl(cdnSrc);
     }
 
-    // 加载 Markdown 内容
+    // 加载 Markdown 内容并暴露页面就绪状态供首页 LOGO 转场锁滚动使用
     const fetchFn = typeof fetchCdn === 'function' ? fetchCdn : fetch;
     const aboutMeUrl = typeof fetchCdn === 'function' ? '/data/aboutme.md' : `${getCdnBaseUrl()}/data/aboutme.md`;
-    fetchFn(aboutMeUrl)
+    const mdReadyPromise = fetchFn(aboutMeUrl)
     .then(res => res.ok ? res.text() : "加载失败")
     .then(md => {
         const contentEl = document.getElementById("aboutmeContent");
@@ -73,6 +73,18 @@ window.initAboutMePage = function() {
         const contentEl = document.getElementById("aboutmeContent");
         if (contentEl && contentEl.isConnected) contentEl.innerHTML = "<p>加载失败。</p>";
     });
+
+    const sceneImages = Array.from(scrollContainer.querySelectorAll('img.scene-bg'));
+    const imagesReadyPromise = Promise.all(sceneImages.map((img) => {
+        if (img.complete) return Promise.resolve();
+        return new Promise((resolve) => {
+            const done = () => resolve();
+            img.addEventListener('load', done, { once: true });
+            img.addEventListener('error', done, { once: true });
+        });
+    }));
+
+    window.__aboutMeReadyPromise = Promise.allSettled([mdReadyPromise, imagesReadyPromise]);
     
     // 初始化评论
     if (typeof initPageComments === 'function') initPageComments('aboutme-comments', 'aboutme');
